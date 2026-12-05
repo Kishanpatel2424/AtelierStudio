@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An interactive 3D garment atelier for Indian and Western wear.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#151614">
+  <title>Atelier Studio</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#studio" aria-label="Atelier Studio">
+      <img src="assets/mark.svg" width="35" height="35" alt="">
+      <span>ATELIER<span class="word-divider"></span>STUDIO</span>
+    </a>
+    <nav class="main-nav" aria-label="Workspace">
+      <button id="studio-nav" aria-current="page">Design studio</button>
+      <button id="collections-nav">Collections</button>
+    </nav>
+    <div class="header-end">
+      <span class="privacy" id="privacy"></span>
+      <button class="button primary" id="save-design"></button>
+    </div>
+  </header>
+  <main>
+    <section class="workspace" id="workspace" aria-label="Design studio">
+      <div class="workspace-header">
+        <div>
+          <div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><span id="breadcrumb-family"></span></div>
+          <div class="title-row">
+            <h1 id="design-title"></h1>
+            <button class="icon-button rename" id="rename" aria-label="Rename design" title="Rename design"></button>
+          </div>
+        </div>
+        <div class="workspace-actions">
+          <span class="draft-status" id="draft-status"></span>
+          <div class="history">
+            <button class="icon-button" id="undo" title="Undo (Ctrl or Cmd + Z)" aria-label="Undo"></button>
+            <button class="icon-button" id="redo" title="Redo (Ctrl or Cmd + Shift + Z)" aria-label="Redo"></button>
+          </div>
+          <button class="button secondary export" id="export-config" title="Download design configuration"></button>
+        </div>
+      </div>
+      <div class="studio-grid">
+        <aside class="panel library" aria-labelledby="library-title">
+          <div class="panel-heading"><h2 id="library-title">Templates</h2><span id="template-count"></span></div>
+          <div class="filter" id="template-filters" role="group" aria-label="Filter templates"></div>
+          <div class="template-list" id="template-list"></div>
+        </aside>
+        <section class="stage" id="stage" aria-labelledby="stage-title">
+          <div class="stage-overline">
+            <span id="stage-title"></span>
+            <span class="stage-view" id="stage-angle"></span>
+          </div>
+          <div class="stage-floor" aria-hidden="true"></div>
+          <canvas id="garment-view" tabindex="0" aria-label="Interactive 3D garment preview. Use arrow keys to rotate, plus or minus to zoom, and Home to reset." aria-describedby="view-hint"></canvas>
+          <div class="stage-error" id="stage-error" role="status" hidden>The live preview needs a browser graphics context. The design controls and collection are still available.</div>
+          <div class="stage-tools" id="stage-tools"></div>
+          <div class="stage-bottom">
+            <div class="view-buttons" id="view-buttons" role="group" aria-label="Camera presets"></div>
+            <div id="view-hint">Drag to rotate<span> · </span>Scroll to zoom</div>
+          </div>
+        </section>
+        <aside class="panel inspector" aria-labelledby="inspector-title">
+          <div class="panel-heading"><h2 id="inspector-title">Customize</h2><span id="inspector-icon"></span></div>
+          <div class="inspector-tabs" id="inspector-tabs" role="tablist" aria-label="Customization categories"></div>
+          <div class="inspector-body" id="inspector-body" role="tabpanel" tabindex="0"></div>
+        </aside>
+      </div>
+      <footer class="workspace-footer">
+        <span id="garment-summary"></span>
+        <span id="render-summary"></span>
+      </footer>
+    </section>
+    <section class="collection-page" id="collection-page" hidden aria-labelledby="collection-title">
+      <div class="collection-head">
+        <div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><span>Collections</span></div>
+        <h1 id="collection-title">The atelier collections</h1>
+        <p>Apply a coordinated palette and fabric to your current garment, or start from the featured silhouette.</p>
+      </div>
+      <div class="collection-grid" id="collection-grid"></div>
+      <div class="saved-heading"><h2>Saved designs</h2><span>Stored in this browser</span></div>
+      <div class="saved-grid" id="saved-grid"></div>
+    </section>
+  </main>
+  <dialog id="rename-dialog">
+    <form id="rename-form">
+      <h2>Rename design</h2>
+      <label for="design-name">Design name</label>
+      <input id="design-name" maxlength="48" required autocomplete="off">
+      <div class="dialog-actions">
+        <button class="button secondary" type="button" id="cancel-rename">Cancel</button>
+        <button class="button primary" type="submit">Save name</button>
+      </div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <noscript>This studio requires JavaScript to customize and render garments.</noscript>
+  <script type="module" src="studio.mjs"></script>
+</body>
+</html>
