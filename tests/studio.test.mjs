@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { templates, collections, createDesign, applyCollection, updateDesign, editPart, normalize, createHistory } from '../dist/model.mjs'
-import { garmentMesh } from '../dist/garment.mjs'
-import { softwareRenderer } from '../dist/software.mjs'
-import { partById, partSettings, partState, counterpart } from '../dist/parts.mjs'
-import { pickPart, projectPoint, vertexSize } from '../dist/camera.mjs'
+import { templates } from '../apps/web/src/garments/templates/catalog.mjs'
+import { collections, createDesign, applyCollection, updateDesign, editPart, normalize, createHistory } from '../apps/web/src/garments/model.mjs'
+import { garmentMesh } from '../apps/web/src/garments/geometry/garment.mjs'
+import { softwareRenderer } from '../apps/web/src/render/software.mjs'
+import { partById, partSettings, partState, counterpart, garmentParts } from '../apps/web/src/garments/parts.mjs'
+import { pickPart, projectPoint, vertexSize } from '../apps/web/src/render/camera.mjs'
 
 const digest = buffer => createHash('sha256').update(Buffer.from(buffer.buffer)).digest('hex')
 const meshSignature = design => digest(garmentMesh(design,.4))
@@ -22,6 +23,30 @@ test('all six templates generate distinct finite triangle meshes', () => {
     seen.add(digest(mesh))
   }
   assert.equal(seen.size,6)
+})
+
+test('the template catalog keeps the layer list and rendered construction in sync', () => {
+  const buttonCounts = { kurti:5, sherwani:7, lehenga:0, shirt:7, blazer:2, dress:0 }
+  const extraShellParts = ['skirt-front','skirt-back','bodice-hem']
+  assert.equal(new Set(templates.map(template=>template.id)).size, templates.length)
+  for (const template of templates) {
+    const design = createDesign(template.id)
+    const layers = garmentParts(design)
+    const mesh = garmentMesh(design,.33)
+    const visible = new Set()
+    for (let i=0; i<mesh.length; i+=vertexSize) visible.add(mesh[i+10])
+    const layerNumbers = new Set(layers.map(part=>part.number))
+    for (const number of visible) assert.ok(layerNumbers.has(number), `${template.id} mesh part ${number} has a layer`)
+    const buttons = layers.filter(part=>part.kind==='button')
+    assert.equal(buttons.length, buttonCounts[template.id])
+    for (const button of buttons) assert.ok(visible.has(button.number), button.id)
+    assert.equal(layers.some(part=>part.id==='placket'), buttons.length>0)
+    for (const id of extraShellParts) {
+      const expected = template.id==='lehenga'
+      assert.equal(layers.some(part=>part.id===id), expected, `${template.id} layer ${id}`)
+      assert.equal(visible.has(partById[id].number), expected, `${template.id} mesh ${id}`)
+    }
+  }
 })
 
 test('construction, material, and embroidery controls change the actual mesh', () => {

@@ -17,3 +17,5 @@
 | ADR-14 | No commerce or fit guarantees in MVP | Require physical garment samples and production signoff |
 
 ADR format: ID/title; status (proposed/accepted/superseded); date; owner; context; options; decision; consequences; validation; rollback; related links. Do not mark accepted without owner approval.
+
+[ADR-015](adr-015-studio-source-layout.md) records the layout implemented for the existing prototype.

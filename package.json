@@ -1,0 +1,8 @@
+{
+  "name": "atelier-studio",
+  "private": true,
+  "scripts": {
+    "build": "node infra/build-web.mjs",
+    "test": "node --test"
+  }
+}

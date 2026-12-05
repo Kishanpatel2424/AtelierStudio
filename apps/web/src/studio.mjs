@@ -1,9 +1,11 @@
-import { templates, templateById, palette, threads, options, limits, collections, createDesign, normalize, updateDesign, editPart, applyCollection, createHistory } from './model.mjs'
-import { garmentMesh } from './garment.mjs'
-import { renderer } from './render.mjs'
-import { softwareRenderer } from './software.mjs'
-import { parts, partById, partFields, partSettings, partState, garmentParts, counterpart } from './parts.mjs'
-import { pickPart } from './camera.mjs'
+import { options } from './garments/options.mjs'
+import { templates, templateById } from './garments/templates/catalog.mjs'
+import { palette, threads, limits, collections, createDesign, normalize, updateDesign, editPart, applyCollection, createHistory } from './garments/model.mjs'
+import { garmentMesh } from './garments/geometry/garment.mjs'
+import { renderer } from './render/render.mjs'
+import { softwareRenderer } from './render/software.mjs'
+import { parts, partById, partFields, partSettings, partState, garmentParts, counterpart } from './garments/parts.mjs'
+import { pickPart } from './render/camera.mjs'
 
 const $ = id => document.getElementById(id)
 const paths = {

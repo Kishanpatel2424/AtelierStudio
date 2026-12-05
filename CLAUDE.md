@@ -1,6 +1,6 @@
 # Atelier Studio repository instructions
 
-Build a browser-first clothing editor for Indian, Western and fusion wear. The prototype in `dist/` already runs with browser JavaScript and WebGL with a Canvas fallback. Proposals for the production stack are tracked in [architecture decisions](docs/architecture/decisions.md) and the [feature and deployment plan](docs/FEATURES-AND-DEPLOYMENT.md).
+Build a browser-first clothing editor for Indian, Western and fusion wear. The prototype source is in [apps/web/src](apps/web/src) and uses browser JavaScript, WebGL and a Canvas fallback. Run `npm run build` to regenerate the deployment output in `dist/`. Proposals for the production stack are tracked in [architecture decisions](docs/architecture/decisions.md) and the [feature and deployment plan](docs/FEATURES-AND-DEPLOYMENT.md).
 
 ## Start every feature here
 
@@ -10,9 +10,13 @@ Build a browser-first clothing editor for Indian, Western and fusion wear. The p
 4. Add regression coverage where the behavior changes. Run the applicable checks that exist and report results and unverified cases. For visible changes, exercise desktop and narrow layouts, keyboard focus, selection and failure states. Add Storybook coverage once the relevant components have Storybook support.
 5. Keep designs, customer measurements, uploaded content and credentials private. Inspect the diff for data exposure, accessibility and regressions. Publish or provision only with authorization. Record material architectural, API compatibility and spending decisions as ADRs.
 
+## Project layout
+
+Use [apps/web](apps/web/) for the editor and its garment catalog, [services/api](services/api/) for the planned project API, and [infra](infra/) for builds and deployment. Add garment-specific profiles, options and placement to the template catalog and reuse the shared geometry builders.
+
 ## Shared UI standards
 
-Use the [design system](docs/ux/design-system.md) and [screen contracts](docs/ux/screen-contracts.md). The source for live CSS tokens is `dist/studio.css`. Use `--font-ui` for controls, data and supporting text, and `--font-display` for the wordmark and major titles. Use the shared dark shell, warm stage, muted gold primary actions and blue selection states. Reuse semantic tokens, keyboard interaction, focus treatment and labels across screens.
+Use the [design system](docs/ux/design-system.md) and [screen contracts](docs/ux/screen-contracts.md). The source for live CSS tokens is [studio.css](apps/web/src/studio.css). Use `--font-ui` for controls, data and supporting text, and `--font-display` for the wordmark and major titles. Use the shared dark shell, warm stage, muted gold primary actions and blue selection states. Reuse semantic tokens, keyboard interaction, focus treatment and labels across screens.
 
 ## Shared API standards
 

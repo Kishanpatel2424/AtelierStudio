@@ -1,16 +1,13 @@
-const fabrics=['Raw silk','Cotton','Velvet','Wool twill','Linen']
-const finishes=['Clean finish','Tonal stitch','Gold piping','Contrast band']
-const sleeveLengths=['Sleeveless','Short','Three-quarter','Full length']
-const collarShapes=['Stand collar','Spread collar','Notch lapel','Round neck','V neck']
-const pocketStyles=['None','Welt','Patch','Flap']
-const motifs=['None','Botanical','Geometric','Scattered florals']
+import { templates, templateById } from './templates/catalog.mjs'
+import { options } from './options.mjs'
+
 export const partFields={
   color:{label:'Part color',color:true},
-  fabric:{label:'Material',values:fabrics},
+  fabric:{label:'Material',values:options.fabric},
   style:{label:'Style'},
-  finish:{label:'Finish',values:finishes},
+  finish:{label:'Finish',values:options.edge},
   visible:{label:'Visibility',values:['Visible','Hidden']},
-  length:{label:'Length',values:sleeveLengths},
+  length:{label:'Length',values:options.sleeve},
   size:{label:'Size',range:[60,145]},
   width:{label:'Width',range:[55,150]},
   height:{label:'Height',range:[55,150]},
@@ -22,6 +19,9 @@ export const partFields={
 const surface=['fabric','color']
 const edgeFields=['finish','width','color']
 const embroideryFields=['style','offset','scale','color']
+const shellPartIds = template => template.shells.flatMap(({frontId,backId,hemId})=>[frontId,backId,hemId])
+const allShellParts = new Set(templates.flatMap(shellPartIds))
+const maxButtonCount = Math.max(...templates.map(template=>template.closure?.count??0))
 const definitions=[
   ['front','Front panel','panel',surface],
   ['back','Back panel','panel',surface],
@@ -29,34 +29,35 @@ const definitions=[
   ['skirt-back','Back skirt panel','panel',surface],
   ['left-sleeve','Left sleeve','sleeve',['length','width',...surface]],
   ['right-sleeve','Right sleeve','sleeve',['length','width',...surface]],
-  ['collar','Collar / neckline','collar',['style','size',...surface],collarShapes],
+  ['collar','Collar / neckline','collar',['style','size',...surface],options.collar],
   ['left-cuff','Left cuff','edge',edgeFields],
   ['right-cuff','Right cuff','edge',edgeFields],
   ['hem','Hem trim','edge',edgeFields],
   ['bodice-hem','Bodice hem trim','edge',edgeFields],
-  ['left-pocket','Left pocket','pocket',['style','width','height','horizontal','vertical',...surface],pocketStyles],
-  ['right-pocket','Right pocket','pocket',['style','width','height','horizontal','vertical',...surface],pocketStyles],
+  ['left-pocket','Left pocket','pocket',['style','width','height','horizontal','vertical',...surface],options.pocket],
+  ['right-pocket','Right pocket','pocket',['style','width','height','horizontal','vertical',...surface],options.pocket],
   ['left-shoulder','Left shoulder patch','shoulder',['visible','width','height',...surface]],
   ['right-shoulder','Right shoulder patch','shoulder',['visible','width','height',...surface]],
   ['lining','Lining','lining',['visible',...surface]],
   ['placket','Placket','placket',['visible','width',...surface]],
-  ...Array.from({length:7},(_,i)=>['button-'+i,'Button '+(i+1),'button',['style','size','color'],['Round','Square','Hidden']]),
-  ['embroidery-placket','Placket embroidery','embroidery',embroideryFields,motifs],
-  ['embroidery-chest','Chest embroidery','embroidery',embroideryFields,motifs],
-  ['embroidery-back','Back embroidery','embroidery',embroideryFields,motifs],
-  ['left-embroidery','Left cuff embroidery','embroidery',embroideryFields,motifs],
-  ['right-embroidery','Right cuff embroidery','embroidery',embroideryFields,motifs],
-  ['embroidery-hem','Hem embroidery','embroidery',embroideryFields,motifs]
+  ...Array.from({length:maxButtonCount},(_,i)=>['button-'+i,'Button '+(i+1),'button',['style','size','color'],['Round','Square','Hidden']]),
+  ['embroidery-placket','Placket embroidery','embroidery',embroideryFields,options.motif],
+  ['embroidery-chest','Chest embroidery','embroidery',embroideryFields,options.motif],
+  ['embroidery-back','Back embroidery','embroidery',embroideryFields,options.motif],
+  ['left-embroidery','Left cuff embroidery','embroidery',embroideryFields,options.motif],
+  ['right-embroidery','Right cuff embroidery','embroidery',embroideryFields,options.motif],
+  ['embroidery-hem','Hem embroidery','embroidery',embroideryFields,options.motif]
 ]
 export const parts=definitions.map(([id,label,kind,fields,styles],index)=>({id,label,kind,fields,styles,number:index+1}))
 export const partById=Object.fromEntries(parts.map(part=>[part.id,part]))
-export const buttonCount=design=>({kurti:5,sherwani:7,shirt:7,blazer:2}[design.template]??0)
 export function garmentParts(design) {
-  const twoPiece=design.template==='lehenga'
+  const template = templateById(design.template)
+  const shellParts = new Set(shellPartIds(template))
+  const buttons = template.closure?.count ?? 0
   return parts.filter(part=>{
-    if(['skirt-front','skirt-back','bodice-hem'].includes(part.id))return twoPiece
-    if(part.kind==='button')return Number(part.id.slice(7))<buttonCount(design)
-    if(part.kind==='placket')return buttonCount(design)>0
+    if(allShellParts.has(part.id))return shellParts.has(part.id)
+    if(part.kind==='button')return Number(part.id.slice(7))<buttons
+    if(part.kind==='placket')return Boolean(template.closure)
     return true
   })
 }

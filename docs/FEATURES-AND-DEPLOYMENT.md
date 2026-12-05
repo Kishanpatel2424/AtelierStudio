@@ -2,7 +2,7 @@
 
 The current editor supports direct 3D selection and part editing. The service and infrastructure designs below are proposed. The current prototype runs as a static site with data stored in the browser.
 
-## Editor shipped in this branch
+## Current editor
 
 Click or tap visible geometry to highlight the nearest part and open its inspector. Drag to orbit. The Layers list provides the same selection with a keyboard and lets you restore hidden or uncovered parts. Choose **Whole garment** to set length and shared fabric, trim, and thread defaults. The opposite-side copy command is a one-time edit, and **Reset part** restores inheritance from the garment. Collection palettes set shared fabric and trim colors. Explicit part colors remain in effect until reset.
 
@@ -45,10 +45,11 @@ The current controls use relative percentages. They describe an illustrative mes
 
 ## Run the editor locally
 
-Install Git, Python 3 and a supported Node.js release with the built-in test runner. From the cloned repository:
+Install Git, Python 3 and Node.js 22 or newer. From the cloned repository:
 
 ```sh
-node --test tests/studio.test.mjs
+npm test
+npm run build
 python3 -m http.server 4173 --bind 127.0.0.1 --directory dist
 ```
 
@@ -56,7 +57,7 @@ Open `http://127.0.0.1:4173/`. Test front and back selection, drag to orbit, an 
 
 ## Planned local service setup
 
-1. Add `apps/web`, `services/api`, `workers/render`, `infra/terraform` and `compose.yaml` as those phases start. Keep the existing static branch runnable while the new editor is validated.
+1. Build the existing UI from `apps/web/src`. Implement the project API in `services/api` during the workspace phase. Add `workers/render`, `infra/terraform` and `compose.yaml` as those services start.
 2. Run PostgreSQL with a named data volume, a `pg_isready` health check and a development-only login. Bind the web app, API and integration ports to loopback by default. Provide defaults for `WEB_PORT=4173`, `API_PORT=8080` and the database port. Keep real secrets out of `.env.example`.
 3. Make `docker compose up -d --wait` start the required dependencies once the manifest exists. Keep the render worker and object-store emulator in optional profiles. Run the API via `./mvnw spring-boot:run` from `services/api` once the Maven project exists. The development web server should proxy `/api` to the local API to exercise session behavior.
 4. Seed synthetic shirt and kurti fixtures, a palette, two demo users in separate workspaces and one render job. Run the same Flyway migrations locally, in CI and in staging. Have CI run Node and Java unit tests, Testcontainers integration tests and browser smoke tests before publishing a build.
