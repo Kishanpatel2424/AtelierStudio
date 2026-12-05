@@ -18,7 +18,7 @@ Open http://localhost:4173 in a modern browser. The viewport uses WebGL when ava
 node --test tests/studio.test.mjs
 ```
 
-For browser smoke testing, select an Indian and a Western template. Click a pocket or a sleeve in the 3D view, change its settings, and verify that the other side keeps its own values. Try the Layers list to select hidden parts, then rotate, undo, save, reload, and download the HD preview.
+For browser smoke testing, select an Indian and a Western template. Click a pocket or a sleeve in the 3D view, change its settings, and verify that the other side keeps its own values. Use Layers to select hidden parts and embroidery zones. Choose Whole garment for length, default fabric, and default colors. Rotate, undo, save, reload, and download the HD preview.
 
 The geometry and materials are approximations for design exploration. The prototype has no measurement-based fit, cloth solver, sewing-pattern output, or account sync. See the [development phases](docs/ROADMAP.md) and the [feature and deployment plan](docs/FEATURES-AND-DEPLOYMENT.md) for the path from this prototype to a pilot.
 

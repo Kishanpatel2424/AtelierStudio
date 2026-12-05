@@ -103,16 +103,10 @@ h1 { font:400 clamp(2rem,3.4vw,3.16rem)/1.07 var(--font-display); letter-spacing
 #view-hint { font-size:.77rem; color:#483f31; text-align:right }
 .stage-error { color:#40241b; background:#f5e6d1; border:1px solid #9d725a; border-radius:8px; padding:18px; margin:auto; max-width:85%; position:relative }
 .stage:fullscreen { border:0; border-radius:0 }
-.inspector-tabs { display:grid; grid-template-columns:1.2fr .8fr 1fr; padding:0 12px; border-bottom:1px solid var(--border); gap:2px }
-.inspector-tabs button { font-size:.79rem; border:0; border-bottom:2px solid transparent; padding:9px 3px 10px; background:none; color:var(--muted); white-space:nowrap }
-.inspector-tabs button:hover { color:var(--text) }
-.inspector-tabs button[aria-selected=true] { color:var(--gold); border-bottom-color:var(--gold); font-weight:650 }
 .inspector-body { padding:14px 15px; overflow:auto; scrollbar-width:thin }
 .control { display:grid; gap:7px; margin-bottom:13px }
 .control>label,.range-label label,.control-label { font-size:.87rem; font-weight:600; color:var(--text) }
 select { width:100%; background:#292a24; color:var(--text); border:1px solid #45453a; padding:8px 34px 8px 9px; min-height:36px; border-radius:6px; font-size:.84rem; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23c2bbab' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 8px center }
-.settings-row { display:grid; grid-template-columns:1fr 1fr; gap:9px }
-.settings-divider { border-top:1px solid var(--border); padding-top:12px; margin-top:2px }
 .range-label { display:flex; align-items:center; justify-content:space-between; gap:9px }
 output { font-size:.76rem; color:var(--gold); font-variant-numeric:tabular-nums }
 input[type=range] { accent-color:var(--gold); width:100%; margin:0; min-height:20px }

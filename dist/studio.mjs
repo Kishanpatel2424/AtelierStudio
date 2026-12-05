@@ -43,15 +43,11 @@ let filter = 'All'
 let libraryView = 'parts'
 let selectedPart = null
 let currentMesh
-let activeTab = 'construction'
 let page = 'studio'
 let selectedView = 'Orbit'
 let toastTimeout
 let previewFrame
 const thumbnailCache = new Map()
-const tabs = [
-  ['construction','Construction'],['fabric','Fabric'],['embroidery','Embroidery']
-]
 const presets = {
   Front:{yaw:0,pitch:.04}, Side:{yaw:Math.PI/2,pitch:.06},
   Back:{yaw:Math.PI,pitch:.04}, Detail:{yaw:-.27,pitch:.05,zoom:1.54,target:.49}
@@ -207,44 +203,20 @@ function rangeField(key,label,current,suffix='%',bounds=limits[key]) {
 function swatchField(key,label,colors,current){
   const name=colors.find(pair=>pair[1]===current)?.[0]??'Custom'
   return `<div class="control"><span class="control-label">${label}</span><div class="swatches" role="group" aria-label="${label} swatches">${colors.map(([name,value])=>`<button class="swatch" data-swatch="${key}" data-value="${value}" aria-label="${name}" title="${name}" aria-pressed="${value===current}" style="--swatch:${value}">${value===current?icon('check'):''}</button>`).join('')}</div></div>
-  <div class="control color-line"><label for="field-${key}">${name} <span class="short-help">${current.toUpperCase()}</span></label><input type="color" id="field-${key}" data-key="${key}" value="${current}" aria-label="Custom ${label.toLowerCase()} color"></div>`
+  <div class="control color-line"><label for="field-${key}">${name} <span class="short-help">${current.toUpperCase()}</span></label><input type="color" id="field-${key}" data-key="${key}" value="${current}" aria-label="Custom ${label.toLowerCase()}"></div>`
 }
 function renderInspector() {
   const d=history.current, panel=$('inspector-body')
   const label=$('stage-selection')
   label.hidden=!selectedPart
   label.textContent=selectedPart?.label??''
-  $('inspector-tabs').hidden=Boolean(selectedPart)
-  if(selectedPart){
-    panel.setAttribute('role','region')
-    panel.setAttribute('aria-labelledby','part-title')
-    panel.innerHTML=selectedControls(selectedPart,d)
-    return
-  }
-  panel.setAttribute('role','tabpanel')
-  $('inspector-tabs').innerHTML=tabs.map(([id,name])=>`<button role="tab" id="tab-${id}" data-tab="${id}" aria-controls="inspector-body" aria-selected="${id===activeTab}" tabindex="${id===activeTab?0:-1}">${name}</button>`).join('')
-  panel.setAttribute('aria-labelledby','tab-'+activeTab)
-  if(activeTab==='construction'){
-    panel.innerHTML=selectField('sleeve','Sleeve length',d.sleeve)
-      +selectField('collar','Neckline / collar',d.collar)
-      +selectField('edge','Edge finish',d.edge)
-      +`<div class="settings-divider">${selectField('pocket','Pocket style',d.pocket)}
-      ${d.pocket==='None'?'':`<div class="settings-row">${selectField('pocketSide','Pocket side',d.pocketSide,['Left','Right','Both'])}${rangeField('pocketSize','Pocket size',d.pocketSize)}</div>`}
-      ${d.sleeve==='Sleeveless'?'':selectField('shoulder','Shoulder patches',d.shoulder)}
-      </div>${rangeField('length','Garment length',d.length)}`
-  }else if(activeTab==='fabric'){
-    panel.innerHTML=selectField('fabric','Material',d.fabric)
-      +swatchField('color','Fabric color',palette,d.color)
-      +swatchField('thread','Trim color',threads,d.thread)
-  }else{
-    const placements=d.sleeve==='Sleeveless'?options.placement.filter(p=>p!=='Sleeve cuffs'):options.placement
-    panel.innerHTML=selectField('motif','Motif',d.motif)
-      +(d.motif==='None'?'<p class="short-help">Select a motif to place embroidery on the garment.</p>'
-        :selectField('placement','Placement',d.placement,placements)
-          +rangeField('motifPosition','Placement offset',d.motifPosition)
-          +rangeField('motifScale','Motif size',d.motifScale)
-          +swatchField('thread','Thread color',threads,d.thread))
-  }
+  panel.innerHTML=selectedPart
+    ? selectedControls(selectedPart,d)
+    : '<div class="part-title"><h3 id="part-title">Whole garment</h3></div>'
+      +rangeField('length','Garment length',d.length)
+      +selectField('fabric','Default fabric',d.fabric)
+      +swatchField('color','Default fabric color',palette,d.color)
+      +swatchField('thread','Default trim and thread color',threads,d.thread)
 }
 function renderHeader() {
   const d=history.current, t=templateById(d.template), theme=collections.find(c=>c.id===d.collection)
@@ -433,31 +405,11 @@ $('template-list').addEventListener('click',event=>{
   setView('Front')
   $('template-list').querySelector(`[data-template="${selected}"]`)?.focus({preventScroll:true})
 })
-function openTab(id) {
-  activeTab=id
-  renderInspector()
-  $('tab-'+id).focus()
-}
-$('inspector-tabs').addEventListener('click',event=>{
-  const button=event.target.closest('[data-tab]')
-  if(button)openTab(button.dataset.tab)
-})
-$('inspector-tabs').addEventListener('keydown',event=>{
-  const index=tabs.findIndex(([id])=>id===activeTab)
-  if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return
-  const next={ArrowLeft:(index+2)%3,ArrowRight:(index+1)%3,Home:0,End:2}[event.key]
-  event.preventDefault()
-  openTab(tabs[next][0])
-})
 $('inspector-body').addEventListener('change',event=>{
   const field=event.target
   if(!field.dataset.key)return
   const key=field.dataset.key
   commit(changeField(key,field.type==='range'?Number(field.value):field.value),field.id)
-  if(key==='placement'){
-    if(field.value==='Back')setView('Back')
-    else if(field.value==='Chest'||field.value==='Placket')setView('Front')
-  }
 })
 $('inspector-body').addEventListener('input',event=>{
   const field=event.target, key=field.dataset.key
@@ -472,7 +424,7 @@ $('inspector-body').addEventListener('click',event=>{
   const target=event.target
   if(target.closest('[data-clear-part]')){
     selectPart(null)
-    $('tab-'+activeTab).focus()
+    $('inspector-body').focus({preventScroll:true})
     return
   }
   const jump=target.closest('[data-part-jump]')

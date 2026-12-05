@@ -1,10 +1,10 @@
 # Atelier Studio feature and deployment plan
 
-This branch implements direct 3D selection and part editing. The service and infrastructure designs below are proposed. The current prototype runs as a static site with data stored in the browser.
+The current editor supports direct 3D selection and part editing. The service and infrastructure designs below are proposed. The current prototype runs as a static site with data stored in the browser.
 
 ## Editor shipped in this branch
 
-Click or tap visible geometry to highlight the nearest part and open its inspector. Drag to orbit. The Layers list provides the same selection with a keyboard and lets you restore hidden or uncovered parts. Choose **Whole garment** to edit shared defaults. The opposite-side copy command is a one-time edit, and **Reset part** restores inheritance from the garment. Collection palettes set shared fabric and trim colors. Explicit part colors remain in effect until reset.
+Click or tap visible geometry to highlight the nearest part and open its inspector. Drag to orbit. The Layers list provides the same selection with a keyboard and lets you restore hidden or uncovered parts. Choose **Whole garment** to set length and shared fabric, trim, and thread defaults. The opposite-side copy command is a one-time edit, and **Reset part** restores inheritance from the garment. Collection palettes set shared fabric and trim colors. Explicit part colors remain in effect until reset.
 
 | Garment element | Editable controls | Availability |
 | --- | --- | --- |
@@ -43,12 +43,11 @@ The current controls use relative percentages. They describe an illustrative mes
 | Work queue and render worker | Fixture-driven job runner and Blender background mode with pinned versions. | SQS job queue and dead-letter queue. A dedicated worker reads immutable revisions and writes output manifests. Use CPU workers first and evaluate GPU batch only after benchmarks. | Phase 4 |
 | Delivery and operations | Docker Compose, seeded test fixtures, local developer profiles, source-controlled schema migrations. | Terraform with isolated state and scoped Cloudflare credentials for R2, GitHub Actions OIDC for AWS, CloudWatch metrics and alarms, OpenTelemetry traces, AWS Budgets. | Phase 3 |
 
-## Run the current branch locally
+## Run the editor locally
 
 Install Git, Python 3 and a supported Node.js release with the built-in test runner. From the cloned repository:
 
 ```sh
-git switch feature/garment-part-editor
 node --test tests/studio.test.mjs
 python3 -m http.server 4173 --bind 127.0.0.1 --directory dist
 ```
