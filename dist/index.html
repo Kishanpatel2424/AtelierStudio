@@ -46,22 +46,28 @@
       </div>
       <div class="studio-grid">
         <aside class="panel library" aria-labelledby="library-title">
-          <div class="panel-heading"><h2 id="library-title">Templates</h2><span id="template-count"></span></div>
-          <div class="filter" id="template-filters" role="group" aria-label="Filter templates"></div>
-          <div class="template-list" id="template-list"></div>
+          <div class="panel-heading"><h2 id="library-title">Garment</h2><span id="template-count"></span></div>
+          <div class="filter library-switch" id="library-switch" role="group" aria-label="Garment panel">
+            <button type="button" data-library="parts" aria-pressed="true">Layers</button>
+            <button type="button" data-library="templates" aria-pressed="false">Templates</button>
+          </div>
+          <div class="filter" id="template-filters" role="group" aria-label="Filter templates" hidden></div>
+          <div class="template-list" id="template-list" hidden></div>
+          <div class="part-list" id="part-list" role="group" aria-label="Garment layers"></div>
         </aside>
         <section class="stage" id="stage" aria-labelledby="stage-title">
           <div class="stage-overline">
             <span id="stage-title"></span>
             <span class="stage-view" id="stage-angle"></span>
           </div>
+          <div class="selection-label" id="stage-selection" role="status" hidden></div>
           <div class="stage-floor" aria-hidden="true"></div>
-          <canvas id="garment-view" tabindex="0" aria-label="Interactive 3D garment preview. Use arrow keys to rotate, plus or minus to zoom, and Home to reset." aria-describedby="view-hint"></canvas>
+          <canvas id="garment-view" tabindex="0" aria-label="Interactive 3D garment preview. Click or tap a part to edit it. Use the Garment layers list to select parts by keyboard. Arrow keys rotate, plus or minus zoom, Home resets the view, and Escape clears selection." aria-describedby="view-hint"></canvas>
           <div class="stage-error" id="stage-error" role="status" hidden>The live preview needs a browser graphics context. The design controls and collection are still available.</div>
           <div class="stage-tools" id="stage-tools"></div>
           <div class="stage-bottom">
             <div class="view-buttons" id="view-buttons" role="group" aria-label="Camera presets"></div>
-            <div id="view-hint">Drag to rotate<span> · </span>Scroll to zoom</div>
+            <div id="view-hint">Click to edit<span> · </span>Drag to rotate</div>
           </div>
         </section>
         <aside class="panel inspector" aria-labelledby="inspector-title">

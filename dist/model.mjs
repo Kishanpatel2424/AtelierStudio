@@ -1,3 +1,5 @@
+import { normalizePartEdits } from './parts.mjs'
+
 export const templates = [
   { id:'kurti', name:'Classic Kurti', family:'Indian', fit:'Straight fit', color:'#31584c', kind:'tunic',
     profiles:[[-1.36,.63,.28],[-1.12,.61,.29],[-.65,.57,.30],[-.26,.51,.29],[.12,.54,.325],[.47,.61,.345],[.72,.60,.30],[.86,.46,.25],[.95,.25,.19],[.98,.205,.165]],
@@ -44,7 +46,7 @@ export const templateById = id => templates.find(template => template.id === id)
 export function createDesign(id = 'kurti') {
   const t = templateById(id)
   return {
-    version:1, template:t.id, name:t.name, color:t.color, thread:'#d4b981', sleeve:t.sleeve, edge:t.edge,
+    version:2, parts:{}, template:t.id, name:t.name, color:t.color, thread:'#d4b981', sleeve:t.sleeve, edge:t.edge,
     pocket:t.pocket, pocketSide:'Left', shoulder:'None', collar:t.collar, fabric:t.fabric,
     motif:t.motif, placement:t.placement, length:100, pocketSize:100, motifPosition:0, motifScale:100,
     collection:t.id === 'kurti' ? 'heritage' : null
@@ -62,7 +64,14 @@ export function normalize(input) {
   if (['Left','Right','Both'].includes(input?.pocketSide)) d.pocketSide = input.pocketSide
   if (input?.collection === null || collections.some(c => c.id === input?.collection)) d.collection = input.collection
   if (typeof input?.name === 'string') d.name = input.name.trim().slice(0,48) || d.name
+  d.parts = normalizePartEdits(d,input?.parts)
   return d
+}
+export function editPart(design, id, patch) {
+  const parts = {...design.parts}
+  if (patch === null) delete parts[id]
+  else parts[id] = {...parts[id],...patch}
+  return normalize({...design,parts})
 }
 export function updateDesign(design, patch) {
   const next = normalize({...design,...patch})

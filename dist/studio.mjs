@@ -1,7 +1,9 @@
-import { templates, templateById, palette, threads, options, limits, collections, createDesign, normalize, updateDesign, applyCollection, createHistory } from './model.mjs'
+import { templates, templateById, palette, threads, options, limits, collections, createDesign, normalize, updateDesign, editPart, applyCollection, createHistory } from './model.mjs'
 import { garmentMesh } from './garment.mjs'
 import { renderer } from './render.mjs'
 import { softwareRenderer } from './software.mjs'
+import { parts, partById, partFields, partSettings, partState, garmentParts, counterpart } from './parts.mjs'
+import { pickPart } from './camera.mjs'
 
 const $ = id => document.getElementById(id)
 const paths = {
@@ -38,6 +40,9 @@ saved=saved.filter(item=>item?.id && item?.design).slice(0,32)
 const history = createHistory(updateDesign(normalize(draft?.design),{}), typeof draft?.id==='string'?draft.id:makeId())
 let localOK = true
 let filter = 'All'
+let libraryView = 'parts'
+let selectedPart = null
+let currentMesh
 let activeTab = 'construction'
 let page = 'studio'
 let selectedView = 'Orbit'
@@ -106,14 +111,15 @@ function setView(name) {
   drawCamera()
   syncCameraText()
 }
-function drawCamera() { if (live)live.draw(camera) }
+function drawCamera() { if (live)live.draw(camera,selectedPart?.number) }
 function syncCameraText() {
   for(const button of $('view-buttons').querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.view===selectedView))
   $('stage-angle').textContent=selectedView==='Orbit'?'Free orbit':selectedView+' view'
 }
 function updateMesh(design) {
   if (!live) return
-  live.setMesh(garmentMesh(design,live.software ? .63 : 1))
+  currentMesh=garmentMesh(design,live.software ? .63 : 1)
+  live.setMesh(currentMesh)
   drawCamera()
 }
 function resize() {
@@ -130,14 +136,72 @@ new ResizeObserver(resize).observe($('stage'))
 function renderTemplates() {
   $('template-filters').innerHTML=['All','Indian','Western'].map(name=>`<button data-filter="${name}" aria-pressed="${filter===name}">${name}</button>`).join('')
   const list=templates.filter(t=>filter==='All'||t.family===filter)
-  $('template-count').textContent=`${list.length} styles`
+  if(libraryView==='templates')$('template-count').textContent=`${list.length} styles`
   $('template-list').innerHTML=list.map(t=>`<button class="template" data-template="${t.id}" aria-pressed="${history.current.template===t.id}"><span class="template-image">${themeImage(createDesign(t.id),t.id)}</span><span class="template-text"><strong>${t.name}</strong><small>${t.fit}</small></span></button>`).join('')
+}
+function renderLayers(){
+  const d=history.current, available=garmentParts(d)
+  const useLayers=libraryView==='parts'
+  $('template-filters').hidden=useLayers
+  $('template-list').hidden=useLayers
+  $('part-list').hidden=!useLayers
+  $('template-count').textContent=useLayers?`${available.length} parts`:`${$('template-list').children.length} styles`
+  for(const button of $('library-switch').querySelectorAll('button')){
+    button.setAttribute('aria-pressed',String(button.dataset.library===libraryView))
+  }
+  const item=part=>{
+    const status=partState(d,part.id)
+    return `<button type="button" class="part-button" data-part="${part.id}" aria-pressed="${selectedPart?.id===part.id}"><span>${part.label}</span>${status==='Visible'?'':`<small>${status}</small>`}</button>`
+  }
+  $('part-list').innerHTML=`<button type="button" class="part-button all-parts" data-part="" aria-pressed="${!selectedPart}">${icon('layers')} Whole garment</button>
+    <h3>Construction</h3>${available.filter(p=>p.kind!=='embroidery').map(item).join('')}
+    <h3>Embroidery</h3>${available.filter(p=>p.kind==='embroidery').map(item).join('')}`
+}
+
+function selectPart(id,{layerFocus=false}={}){
+  selectedPart=partById[id]??null
+  if(selectedPart)libraryView='parts'
+  renderLayers()
+  renderInspector()
+  drawCamera()
+  const item=$('part-list').querySelector(`[data-part="${selectedPart?.id??''}"]`)
+  if(layerFocus)item?.focus({preventScroll:true})
+  if(selectedPart&&item){
+    const list=$('part-list')
+    if(item.offsetTop<list.scrollTop)list.scrollTop=item.offsetTop
+    if(item.offsetTop+item.offsetHeight>list.scrollTop+list.clientHeight){
+      list.scrollTop=item.offsetTop+item.offsetHeight-list.clientHeight
+    }
+  }
+}
+
+function selectedControls(part,design){
+  const values=partSettings(design,part.id)
+  const state=partState(design,part.id)
+  const side=part.id.split('-')[0]
+  const fields=part.fields.map(key=>{
+    const spec=partFields[key]
+    if(spec.range)return rangeField(key,spec.label,values[key],'%',spec.range)
+    if(spec.color){
+      const colors=['edge','button','embroidery'].includes(part.kind)?threads:palette
+      return swatchField(key,part.kind==='embroidery'?'Thread color':spec.label,colors,values[key])
+    }
+    const label={pocket:'Pocket style',collar:'Collar style',embroidery:'Motif',button:'Button shape'}
+    return selectField(key,key==='style'?label[part.kind]??spec.label:spec.label,values[key],spec.values??part.styles)
+  }).join('')
+  const mirror=counterpart(part.id)
+  return `<div class="part-title"><h3 id="part-title">${part.label}</h3>
+    <button type="button" class="icon-button" data-clear-part aria-label="Return to whole garment" title="Return to whole garment">${icon('layers')}</button></div>
+    ${state==='Needs sleeve'?`<p class="part-note">Add the ${side} sleeve to show this layer. <button type="button" data-part-jump="${side}-sleeve">Edit sleeve</button></p>`:''}
+    ${fields}
+    <div class="part-actions">${mirror?`<button type="button" class="button secondary" data-mirror-part>Copy to ${mirror.split('-')[0]} side</button>`:''}
+    ${design.parts?.[part.id]?`<button type="button" class="button secondary" data-reset-part>Reset part</button>`:''}</div>`
 }
 function selectField(key,label,current,values=options[key]){
   return '<div class="control"><label for="field-'+key+'">'+label+'</label><select id="field-'+key+'" data-key="'+key+'">'+values.map(v=>`<option${v===current?' selected':''}>${v}</option>`).join('')+'</select></div>'
 }
-function rangeField(key,label,current,suffix='%') {
-  const [min,max]=limits[key]
+function rangeField(key,label,current,suffix='%',bounds=limits[key]) {
+  const [min,max]=bounds
   return `<div class="control"><div class="range-label"><label for="field-${key}">${label}</label><output for="field-${key}" id="output-${key}">${current}${suffix}</output></div><input type="range" min="${min}" max="${max}" value="${current}" data-key="${key}" data-unit="${suffix}" id="field-${key}"></div>`
 }
 function swatchField(key,label,colors,current){
@@ -147,6 +211,17 @@ function swatchField(key,label,colors,current){
 }
 function renderInspector() {
   const d=history.current, panel=$('inspector-body')
+  const label=$('stage-selection')
+  label.hidden=!selectedPart
+  label.textContent=selectedPart?.label??''
+  $('inspector-tabs').hidden=Boolean(selectedPart)
+  if(selectedPart){
+    panel.setAttribute('role','region')
+    panel.setAttribute('aria-labelledby','part-title')
+    panel.innerHTML=selectedControls(selectedPart,d)
+    return
+  }
+  panel.setAttribute('role','tabpanel')
   $('inspector-tabs').innerHTML=tabs.map(([id,name])=>`<button role="tab" id="tab-${id}" data-tab="${id}" aria-controls="inspector-body" aria-selected="${id===activeTab}" tabindex="${id===activeTab?0:-1}">${name}</button>`).join('')
   panel.setAttribute('aria-labelledby','tab-'+activeTab)
   if(activeTab==='construction'){
@@ -197,13 +272,16 @@ function renderCollections() {
 }
 function commit(next,focus,id) {
   cancelAnimationFrame(previewFrame)
+  const originalId=history.id
   if(!history.commit(next,id)){
     updateMesh(history.current)
     return
   }
+  if(history.id!==originalId)selectedPart=null
   saveDraft()
   renderHeader()
   renderTemplates()
+  renderLayers()
   renderInspector()
   updateMesh(history.current)
   if(focus)document.getElementById(focus)?.focus({preventScroll:true})
@@ -221,8 +299,10 @@ function navigate(next) {
   else renderCollections()
 }
 function restore(action) {
+  const originalId=history.id
   if(!history[action]())return
-  saveDraft();renderHeader();renderTemplates();renderInspector();updateMesh(history.current)
+  if(history.id!==originalId)selectedPart=null
+  saveDraft();renderHeader();renderTemplates();renderLayers();renderInspector();updateMesh(history.current)
   if(page==='collections')renderCollections()
   toast(action==='undo'?'Change undone.':'Change restored.')
 }
@@ -320,6 +400,24 @@ $('export-config').addEventListener('click',()=>{
   download(new Blob([json],{type:'application/json'}),'json')
   toast('Design configuration exported.')
 })
+$('library-switch').addEventListener('click',event=>{
+  const button=event.target.closest('[data-library]')
+  if(!button)return
+  libraryView=button.dataset.library
+  renderLayers()
+})
+$('part-list').addEventListener('click',event=>{
+  const button=event.target.closest('[data-part]')
+  if(!button)return
+  const id=button.dataset.part
+  if(id==='back'||id==='skirt-back'||id==='embroidery-back')setView('Back')
+  else if(id&&selectedView==='Back')setView('Front')
+  selectPart(id,{layerFocus:true})
+})
+function changeField(key,value) {
+  if(selectedPart)return editPart(history.current,selectedPart.id,{[key]:value})
+  return updateDesign(history.current,{[key]:value})
+}
 $('template-filters').addEventListener('click',event=>{
   const button=event.target.closest('[data-filter]')
   if(!button)return
@@ -355,7 +453,7 @@ $('inspector-body').addEventListener('change',event=>{
   const field=event.target
   if(!field.dataset.key)return
   const key=field.dataset.key
-  commit(updateDesign(history.current,{[key]:field.type==='range'?Number(field.value):field.value}),field.id)
+  commit(changeField(key,field.type==='range'?Number(field.value):field.value),field.id)
   if(key==='placement'){
     if(field.value==='Back')setView('Back')
     else if(field.value==='Chest'||field.value==='Placket')setView('Front')
@@ -368,13 +466,34 @@ $('inspector-body').addEventListener('input',event=>{
   const output=$('output-'+key)
   if(output)output.textContent=value+field.dataset.unit
   cancelAnimationFrame(previewFrame)
-  previewFrame=requestAnimationFrame(()=>updateMesh(updateDesign(history.current,{[key]:value})))
+  previewFrame=requestAnimationFrame(()=>updateMesh(changeField(key,value)))
 })
 $('inspector-body').addEventListener('click',event=>{
-  const button=event.target.closest('[data-swatch]')
+  const target=event.target
+  if(target.closest('[data-clear-part]')){
+    selectPart(null)
+    $('tab-'+activeTab).focus()
+    return
+  }
+  const jump=target.closest('[data-part-jump]')
+  if(jump){selectPart(jump.dataset.partJump,{layerFocus:true});return}
+  if(selectedPart&&target.closest('[data-reset-part]')){
+    commit(editPart(history.current,selectedPart.id,null))
+    $('part-title').scrollIntoView({block:'nearest'})
+    $('inspector-body').focus({preventScroll:true})
+    return
+  }
+  if(selectedPart&&target.closest('[data-mirror-part]')){
+    const other=counterpart(selectedPart.id)
+    commit(editPart(history.current,other,partSettings(history.current,selectedPart.id)))
+    $('inspector-body').querySelector('[data-mirror-part]')?.focus({preventScroll:true})
+    toast('Settings copied to the '+other.split('-')[0]+' side.')
+    return
+  }
+  const button=target.closest('[data-swatch]')
   if(!button)return
   const key=button.dataset.swatch,value=button.dataset.value
-  commit(updateDesign(history.current,{[key]:value}))
+  commit(changeField(key,value))
   $('inspector-body').querySelector(`[data-swatch="${key}"][data-value="${value}"]`)?.focus({preventScroll:true})
 })
 $('collection-grid').addEventListener('click',event=>{
@@ -418,18 +537,33 @@ $('fullscreen').addEventListener('click',async()=>{
   }catch{toast('Fullscreen is unavailable in this browser.')}
 })
 let pointer
+const dragThreshold=5
 canvas.addEventListener('pointerdown',event=>{
   if(event.button!==0||pointer)return
-  pointer={id:event.pointerId,x:event.clientX,y:event.clientY}
+  pointer={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false}
   canvas.focus({preventScroll:true})
   canvas.setPointerCapture(event.pointerId)
 })
 canvas.addEventListener('pointermove',event=>{
   if(pointer?.id!==event.pointerId)return
-  rotate((event.clientX-pointer.x)*.009,(event.clientY-pointer.y)*.006)
+  const dx=event.clientX-pointer.x,dy=event.clientY-pointer.y
+  if(!pointer.moved&&Math.hypot(dx,dy)<dragThreshold)return
+  pointer.moved=true
+  rotate(dx*.009,dy*.006)
   pointer.x=event.clientX;pointer.y=event.clientY
 })
-for(const name of ['lostpointercapture','pointerup','pointercancel'])canvas.addEventListener(name,event=>{if(pointer?.id===event.pointerId)pointer=null})
+canvas.addEventListener('pointerup',event=>{
+  if(pointer?.id!==event.pointerId)return
+  const {moved,x,y}=pointer
+  pointer=null
+  if(moved||Math.hypot(event.clientX-x,event.clientY-y)>=dragThreshold)return
+  const box=canvas.getBoundingClientRect()
+  const id=pickPart(currentMesh,camera,box.width,box.height,event.clientX-box.left,event.clientY-box.top)
+  selectPart(parts[id-1]?.id)
+})
+for(const name of ['lostpointercapture','pointercancel'])canvas.addEventListener(name,event=>{
+  if(pointer?.id===event.pointerId)pointer=null
+})
 function rotate(yaw,pitch){
   if(!yaw&&!pitch)return
   camera.yaw=(camera.yaw+yaw)%(2*Math.PI)
@@ -445,7 +579,7 @@ canvas.addEventListener('wheel',event=>{
 canvas.addEventListener('keydown',event=>{
   const actions={
     ArrowLeft:()=>rotate(-.17,0),ArrowRight:()=>rotate(.17,0),ArrowUp:()=>rotate(0,.12),ArrowDown:()=>rotate(0,-.12),
-    '+':()=>zoom(1.17),'=':()=>zoom(1.17),'-':()=>zoom(1/1.17),Home:()=>setView('Front')
+    '+':()=>zoom(1.17),'=':()=>zoom(1.17),'-':()=>zoom(1/1.17),Home:()=>setView('Front'),Escape:()=>selectPart(null)
   }
   if(!actions[event.key])return
   event.preventDefault()
@@ -463,6 +597,7 @@ canvas.addEventListener('webglcontextlost',event=>{
 })
 renderHeader()
 renderTemplates()
+renderLayers()
 renderInspector()
 syncCameraText()
 updateMesh(history.current)
