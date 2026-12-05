@@ -1,0 +1,219 @@
+openapi: 3.1.0
+info:
+  title: Atelier Studio Project Revision Example
+  version: 0.1.0
+  description: Draft contract template with synthetic examples.
+servers:
+  - url: https://api.atelier.example
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/projects/{projectId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getProject
+      summary: Read an authorized project and its current revision
+      responses:
+        '200':
+          $ref: '#/components/responses/Project'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: editProject
+      summary: Apply one part edit to the current project revision
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: Quoted strong ETag from the last successful project read or edit.
+          schema:
+            type: string
+          example: '"revision-7"'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPartColor'
+            example:
+              operation: setPartColor
+              partId: left-pocket
+              value: '#782f45'
+      responses:
+        '200':
+          $ref: '#/components/responses/Project'
+        '400':
+          description: Malformed JSON or revision header.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          description: The revision no longer matches. The edit was not applied.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: https://atelier.example/problems/revision-conflict
+                title: Project revision changed
+                status: 412
+                code: revision_conflict
+                requestId: req_example_01
+        '422':
+          description: The part or edit is invalid for the current garment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '428':
+          description: If-Match header is required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Project:
+      description: The project and its current persisted revision.
+      headers:
+        ETag:
+          description: Strong opaque revision token.
+          schema:
+            type: string
+          example: '"revision-8"'
+        Cache-Control:
+          schema:
+            type: string
+          example: 'private, no-store'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Project'
+          example:
+            id: 37fe65bc-76a1-460f-8861-3cd2bc76028c
+            name: Heritage Kurti
+            revision: 8
+            updatedAt: '2026-12-05T18:00:00Z'
+            garment:
+              schemaVersion: 2
+              templateId: kurti
+              templateVersion: 1
+              parts:
+                left-pocket:
+                  color: '#782f45'
+    Unauthenticated:
+      description: A valid authentication token is required.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: The project does not exist or the caller has no workspace access.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    SetPartColor:
+      type: object
+      additionalProperties: false
+      required: [operation, partId, value]
+      properties:
+        operation:
+          const: setPartColor
+        partId:
+          type: string
+          minLength: 1
+          maxLength: 64
+        value:
+          type: string
+          pattern: '^#[0-9a-f]{6}$'
+    Project:
+      type: object
+      required: [id, name, revision, updatedAt, garment]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        revision:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        garment:
+          type: object
+          required: [schemaVersion, templateId, templateVersion, parts]
+          properties:
+            schemaVersion:
+              type: integer
+              minimum: 1
+            templateId:
+              type: string
+            templateVersion:
+              type: integer
+              minimum: 1
+            parts:
+              type: object
+              additionalProperties:
+                type: object
+                properties:
+                  color:
+                    type: string
+                    pattern: '^#[0-9a-f]{6}$'
+    Problem:
+      type: object
+      required: [type, title, status, code, requestId]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        code:
+          type: string
+        requestId:
+          type: string
+        detail:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required: [pointer, code, message]
+            properties:
+              pointer:
+                type: string
+              code:
+                type: string
+              message:
+                type: string

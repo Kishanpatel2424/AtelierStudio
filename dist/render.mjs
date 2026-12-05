@@ -1,20 +1,23 @@
+import { cameraFrame, vertexSize } from './camera.mjs'
+
 const vertex = `
 attribute vec3 aPosition, aNormal, aColor;
-attribute float aMaterial;
+attribute float aMaterial, aPart;
 uniform vec3 uEye, uRight, uUp, uTarget;
 uniform vec2 uScale;
 varying vec3 position, normal, color;
-varying float material;
+varying float material, part;
 void main(){
   vec3 p = aPosition - uTarget;
   gl_Position = vec4(dot(p,uRight)*uScale.x,dot(p,uUp)*uScale.y,-dot(p,uEye)*.20,1.);
-  position=aPosition; normal=aNormal; color=aColor; material=aMaterial;
+  position=aPosition; normal=aNormal; color=aColor; material=aMaterial; part=aPart;
 }`
 const fragment = `
 precision highp float;
 uniform vec3 uEye;
+uniform float uSelected;
 varying vec3 position, normal, color;
-varying float material;
+varying float material, part;
 float hash(vec3 p){return fract(sin(dot(p,vec3(13.143,43.137,39.329)))*43758.5);}
 void main(){
   vec3 n=normalize(normal), sun=normalize(vec3(-.54,.78,1.2)), fill=normalize(vec3(1.,.42,-1.));
@@ -36,10 +39,10 @@ void main(){
   vec3 base=color*((.57+.39*key+.18*rim)*yShade+(grain+weave*.5+bands*.32-.41)*texture);
   float sheen=pow(spec,material<.5?16.:28.)*gloss+.027*pow(1.-facing,2.)*(.35+rim);
   if(material>6.5){base*=.94+.17*key;sheen*=1.5;}
-  gl_FragColor=vec4(clamp(base+sheen*vec3(1.,.93,.82),0.,1.),1.);
+  vec3 shaded=base+sheen*vec3(1.,.93,.82);
+  if(uSelected>0. && abs(part-uSelected)<.25) shaded=mix(shaded,vec3(.36,.69,.92),.53);
+  gl_FragColor=vec4(clamp(shaded,0.,1.),1.);
 }`
-const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
-const unit = v => { const l = Math.hypot(...v) || 1; return v.map(n => n/l) }
 export function renderer(canvas, {preserve=false} = {}) {
   const gl = canvas.getContext('webgl', { alpha:true, antialias:true, preserveDrawingBuffer:preserve, powerPreference:'low-power' })
   if (!gl) return null
@@ -57,34 +60,31 @@ export function renderer(canvas, {preserve=false} = {}) {
   gl.useProgram(program)
   const buffer = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
-  for (const [name,size,offset] of [['aPosition',3,0],['aNormal',3,3],['aColor',3,6],['aMaterial',1,9]]) {
+  for (const [name,size,offset] of [['aPosition',3,0],['aNormal',3,3],['aColor',3,6],['aMaterial',1,9],['aPart',1,10]]) {
     const location = gl.getAttribLocation(program,name)
     gl.enableVertexAttribArray(location)
-    gl.vertexAttribPointer(location,size,gl.FLOAT,false,40,offset*4)
+    gl.vertexAttribPointer(location,size,gl.FLOAT,false,vertexSize*4,offset*4)
   }
   gl.enable(gl.DEPTH_TEST)
   gl.clearColor(0,0,0,0)
-  const uniforms = Object.fromEntries(['uEye','uRight','uUp','uTarget','uScale'].map(name=>[name,gl.getUniformLocation(program,name)]))
+  const uniforms = Object.fromEntries(['uEye','uRight','uUp','uTarget','uScale','uSelected'].map(name=>[name,gl.getUniformLocation(program,name)]))
   let count = 0
   return {
     setMesh(mesh) {
       gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW)
-      count = mesh.length/10
+      count = mesh.length/vertexSize
     },
-    draw({ yaw=-.18, pitch=.065, zoom=1, target=-.23, scale=1.73 } = {}) {
+    draw(camera,selected=0) {
       if (!canvas.width || !canvas.height) return
-      const eye=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)]
-      const right=unit(cross([0,1,0],eye))
-      const up=cross(eye,right)
-      const aspect = canvas.width/canvas.height
-      const size = scale * Math.max(1,.73/aspect) / zoom
+      const {eye,right,up,target,horizontal,vertical}=cameraFrame(camera,canvas.width,canvas.height)
       gl.viewport(0,0,canvas.width,canvas.height)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
       gl.uniform3fv(uniforms.uEye,eye)
       gl.uniform3fv(uniforms.uRight,right)
       gl.uniform3fv(uniforms.uUp,up)
       gl.uniform3f(uniforms.uTarget,0,target,0)
-      gl.uniform2f(uniforms.uScale,1/(size*aspect),1/size)
+      gl.uniform2f(uniforms.uScale,1/horizontal,1/vertical)
+      gl.uniform1f(uniforms.uSelected,selected)
       gl.drawArrays(gl.TRIANGLES,0,count)
     },
     dispose() {

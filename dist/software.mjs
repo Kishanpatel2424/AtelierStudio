@@ -1,7 +1,10 @@
+import { cameraFrame, vertexSize } from './camera.mjs'
+
 // Canvas 2D fallback shares the garment mesh and camera with the WebGL renderer.
 const unit = v => { const l=Math.hypot(...v)||1; return v.map(n=>n/l) }
 const sun = unit([-.54,.78,1.2])
 const fill = unit([1,.42,-1])
+const highlight=[.36,.69,.92]
 
 export function softwareRenderer(canvas) {
   const context=canvas.getContext('2d')
@@ -11,9 +14,9 @@ export function softwareRenderer(canvas) {
     software:true,
     setMesh(vertices){
       mesh=vertices
-      projected=new Float32Array(mesh.length/10*6)
+      projected=new Float32Array(mesh.length/vertexSize*6)
     },
-    draw({yaw=-.18,pitch=.065,zoom=1,target=-.23,scale=1.73}={}){
+    draw(camera,selected=0){
       const width=canvas.width,height=canvas.height
       if(!mesh||!width||!height)return
       if(!pixels||pixels.width!==width||pixels.height!==height){
@@ -22,14 +25,11 @@ export function softwareRenderer(canvas) {
       }
       pixels.data.fill(0)
       depth.fill(-100)
-      const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
-      const eye=[sy*cp,sp,cy*cp]
-      const right=[cy,0,-sy]
-      const up=[-sy*sp,cp,-cy*sp]
+      const {eye,right,up,target,vertical}=cameraFrame(camera,width,height)
       const half=unit(sun.map((x,i)=>x+eye[i]))
-      const step=height*zoom/(2*scale*Math.max(1,.73*height/width))
-      const size=mesh.length/10
-      for(let i=0,j=0,k=0;i<size;i++,j+=10,k+=6){
+      const step=height/(2*vertical)
+      const size=mesh.length/vertexSize
+      for(let i=0,j=0,k=0;i<size;i++,j+=vertexSize,k+=6){
         const x=mesh[j],y=mesh[j+1]-target,z=mesh[j+2]
         const nx=mesh[j+3],ny=mesh[j+4],nz=mesh[j+5]
         const key=Math.max(0,nx*sun[0]+ny*sun[1]+nz*sun[2])
@@ -43,7 +43,11 @@ export function softwareRenderer(canvas) {
         projected[k]=width*.5+(x*right[0]+z*right[2])*step
         projected[k+1]=height*.5-(x*up[0]+y*up[1]+z*up[2])*step
         projected[k+2]=x*eye[0]+y*eye[1]+z*eye[2]
-        for(let channel=0;channel<3;channel++) projected[k+3+channel]=(mesh[j+6+channel]*tint+gloss*(1-channel*.08))*255
+        const selectedMix=selected===mesh[j+10] ? .53 : 0
+        for(let channel=0;channel<3;channel++){
+          const shaded=mesh[j+6+channel]*tint+gloss*(1-channel*.08)
+          projected[k+3+channel]=(shaded*(1-selectedMix)+highlight[channel]*selectedMix)*255
+        }
       }
       for(let i=0;i<projected.length;i+=18) {
         const ax=projected[i],ay=projected[i+1], bx=projected[i+6],by=projected[i+7], cx=projected[i+12],cy=projected[i+13]

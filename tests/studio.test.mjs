@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { templates, collections, createDesign, applyCollection, updateDesign, createHistory } from '../dist/model.mjs'
+import { templates, collections, createDesign, applyCollection, updateDesign, editPart, normalize, createHistory } from '../dist/model.mjs'
 import { garmentMesh } from '../dist/garment.mjs'
 import { softwareRenderer } from '../dist/software.mjs'
+import { partById, partSettings, partState, counterpart } from '../dist/parts.mjs'
+import { pickPart, projectPoint, vertexSize } from '../dist/camera.mjs'
 
 const digest = buffer => createHash('sha256').update(Buffer.from(buffer.buffer)).digest('hex')
 const meshSignature = design => digest(garmentMesh(design,.4))
@@ -14,7 +16,7 @@ test('all six templates generate distinct finite triangle meshes', () => {
   const seen = new Set()
   for(const t of templates){
     const mesh = garmentMesh(createDesign(t.id),.4)
-    assert.equal(mesh.length%30,0)
+    assert.equal(mesh.length%(vertexSize*3),0)
     assert.ok(mesh.length>30_000)
     assert.ok(mesh.every(Number.isFinite))
     seen.add(digest(mesh))
@@ -83,4 +85,100 @@ test('the software viewport renders an opaque, orbitable garment', () => {
   assert.ok(image.data.some((n,i)=>i%4===3&&n===255))
   r.draw({yaw:Math.PI/2})
   assert.notEqual(digest(image.data),front)
+})
+
+function verticesFor(mesh,id){
+  const selected=[]
+  const part=partById[id].number
+  for(let i=0;i<mesh.length;i+=vertexSize){
+    if(mesh[i+10]===part)selected.push(...mesh.subarray(i,i+vertexSize))
+  }
+  return selected
+}
+
+test('saved v1 designs retain their appearance settings and upgrade to per-part overrides', () => {
+  const legacy={...createDesign('blazer'),version:1,pocket:'Patch',pocketSide:'Both',sleeve:'Short'}
+  delete legacy.parts
+  const design=normalize(legacy)
+  assert.equal(design.version,2)
+  assert.deepEqual(design.parts,{})
+  assert.equal(partSettings(design,'left-pocket').style,'Patch')
+  assert.equal(partSettings(design,'right-pocket').style,'Patch')
+  assert.equal(partSettings(design,'right-sleeve').length,'Short')
+})
+
+test('a part edit changes its geometry without mutating its counterpart', () => {
+  const base=createDesign('blazer')
+  const edited=editPart(base,'left-sleeve',{length:'Short',color:'#782f45',width:135})
+  const before=garmentMesh(base,.36), after=garmentMesh(edited,.36)
+  assert.notDeepEqual(verticesFor(before,'left-sleeve'),verticesFor(after,'left-sleeve'))
+  assert.deepEqual(verticesFor(before,'right-sleeve'),verticesFor(after,'right-sleeve'))
+  assert.equal(partSettings(edited,'right-sleeve').length,'Full length')
+  const copied=editPart(edited,counterpart('left-sleeve'),partSettings(edited,'left-sleeve'))
+  assert.equal(partSettings(copied,'right-sleeve').length,'Short')
+  assert.equal(partSettings(editPart(copied,'right-sleeve',null),'right-sleeve').length,'Full length')
+})
+
+test('selectable IDs cover individual fasteners, trim and independent embroidery zones', () => {
+  let design=createDesign('blazer')
+  for(const id of ['embroidery-chest','embroidery-back','left-embroidery']){
+    design=editPart(design,id,{style:'Geometric',color:'#e8dac0'})
+  }
+  design=editPart(design,'right-shoulder',{visible:'Visible'})
+  const rendered=garmentMesh(design,.33)
+  for(const id of ['front','back','collar','placket','button-0','button-1','left-cuff','right-cuff','hem','left-pocket','lining','right-shoulder','embroidery-chest','embroidery-back','left-embroidery']){
+    assert.ok(verticesFor(rendered,id).length>0,id+' has tagged triangles')
+  }
+  assert.equal(verticesFor(rendered,'right-embroidery').length,0)
+  const withoutButton=garmentMesh(editPart(design,'button-0',{style:'Hidden'}),.33)
+  assert.equal(verticesFor(withoutButton,'button-0').length,0)
+  assert.deepEqual(verticesFor(withoutButton,'button-1'),verticesFor(rendered,'button-1'))
+})
+
+test('part overrides validate, persist through JSON, support history, and retain styles when a sleeve is off', () => {
+  const current=createDesign()
+  const history=createHistory(current,'garment')
+  let edited=editPart(current,'left-cuff',{finish:'Contrast band',width:500,color:'#AA44FF',unknown:'ignored'})
+  edited=editPart(edited,'left-sleeve',{length:'Sleeveless'})
+  assert.deepEqual(edited.parts['left-cuff'],{finish:'Contrast band',width:150,color:'#aa44ff'})
+  assert.equal(partState(edited,'left-cuff'),'Needs sleeve')
+  assert.deepEqual(normalize(JSON.parse(JSON.stringify(edited))),edited)
+  assert.equal(history.commit(edited),true)
+  assert.equal(history.undo(),true)
+  assert.deepEqual(history.current.parts,{})
+  assert.equal(history.redo(),true)
+  assert.deepEqual(history.current.parts,edited.parts)
+  const backOn=editPart(edited,'left-sleeve',{length:'Full length'})
+  assert.equal(partState(backOn,'left-cuff'),'Visible')
+  assert.equal(partSettings(backOn,'left-cuff').color,'#aa44ff')
+})
+
+test('mesh picking resolves front features, rear shell and background at different camera scales', () => {
+  const design=createDesign('blazer'), mesh=garmentMesh(design,.5)
+  const camera={yaw:0,pitch:.04,zoom:1,target:-.23,scale:1.68}
+  const width=680,height=640
+  const sample=(xyz,c=camera)=>pickPart(mesh,c,width,height,...projectPoint(xyz,c,width,height))
+  assert.equal(sample([.37,-.25,.27]),partById['left-pocket'].number)
+  assert.equal(sample([0,.07,.40]),partById['button-0'].number)
+  const zoomed={...camera,zoom:1.5,target:.49}
+  assert.equal(sample([0,.07,.40],zoomed),partById['button-0'].number)
+  assert.equal(sample([.13,.21,-.32],{...camera,yaw:Math.PI}),partById.back.number)
+  assert.equal(pickPart(mesh,camera,width,height,7,10),0)
+})
+
+test('a selected part tint is applied in the Canvas fallback without changing its mesh', () => {
+  let image
+  const width=180,height=210
+  const canvas={width,height,getContext:()=>({
+    createImageData:()=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
+    putImageData:next=>{image=next}
+  })}
+  const view=softwareRenderer(canvas), mesh=garmentMesh(createDesign('shirt'),.35)
+  const original=digest(mesh)
+  view.setMesh(mesh)
+  view.draw({yaw:0})
+  const unselected=digest(image.data)
+  view.draw({yaw:0},partById.front.number)
+  assert.notEqual(digest(image.data),unselected)
+  assert.equal(digest(mesh),original)
 })
