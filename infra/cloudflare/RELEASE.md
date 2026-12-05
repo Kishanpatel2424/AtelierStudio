@@ -4,8 +4,8 @@ The stable hostname serves blue at 100% while the operator checks green at its A
 
 ## One-time setup
 
-1. After owner approval, choose an account or Worker-specific Cloudflare Access policy for the approved roster. Protect **all traffic**, including both stable and version URLs. Enable One-Time PIN and allow only nominated email addresses. For each environment create a restricted Access service token and grant it a **Service Auth** policy. Use independent staging and production credentials.
-2. Create staging and production with the checked-in closed configuration. For each environment, run `wrangler deploy --config infra/cloudflare/wrangler.json --env stg` or the equivalent with `--env prod` for the first deployment only. In the Cloudflare dashboard enable stable and version URLs after the Access policy is attached. Verify that an incognito visit is challenged and that an approved account can load the studio.
+1. After owner approval, create staging and production with the checked-in closed configuration. For each environment, run `wrangler deploy --config infra/cloudflare/wrangler.json --env stg` or the equivalent with `--env prod` for the first deployment only.
+2. Attach a separate Cloudflare Access policy to each Worker. Protect **all traffic**, including stable and version URLs. Enable One-Time PIN and allow only the email roster for that environment. Give each Worker a **Service Auth** policy that accepts only its own smoke-check token. Once these policies are active, enable stable and version URLs in the Cloudflare dashboard. Verify that an incognito visit is challenged, an approved account can load the studio, and a staging-only user or token cannot access production.
 3. From the checked-in configuration copy `infra/cloudflare/wrangler.json` to `infra/cloudflare/wrangler.local.json` in the extracted release directory. Set `workers_dev` and `preview_urls` to `true` only for the protected hosted environment being released. Keep the local configuration beside the base so asset and Worker paths resolve. Update these flags to match the approved route settings on each release.
 4. Create independent Supabase projects for staging and production when server-side projects begin. Configure exact Auth callback origins, keep app signups restricted to the pilot, and use private Storage buckets and workspace-scoped Postgres and object policies. Verify access denial from an unauthorized user and from the other environment before adding real data.
 
@@ -43,7 +43,7 @@ For production, an owner reviews staging results, then repeats the commands with
 
 ## Roll back
 
-If the live release fails its checks, select the previous healthy version and send 100% of traffic to it. Use `stg` for staging and `prod` for production. Verify the old version and access gate on the live hostname.
+If the live release fails its checks, select the previous healthy version and send 100% of traffic to it. Use `stg` for staging and `prod` for production. Verify the old version and access gate on the live hostname. If the first deployment has no commit tag, omit the last argument to the release check.
 
 ```sh
 wrangler versions deploy "${blue_id}@100%" --config "$release_config" --env prod

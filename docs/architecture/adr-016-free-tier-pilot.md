@@ -1,8 +1,8 @@
 # ADR-016 Private free-tier pilot
 
-**Status** Proposed for cloud activation
-**Date** 2026-12-05
-**Owner** Atelier Studio owner
+- **Status** Proposed for cloud activation
+- **Date** 2026-12-05
+- **Owner** Atelier Studio owner
 
 The pilot needs distinct development, staging and production with a private login and a reversible application cutover. The proposed dedicated AWS stack includes services that carry ongoing costs. Cloudflare Workers and Access can host the current browser studio globally and gate entry. Supabase supplies the planned Postgres, authentication and storage capabilities.
 
