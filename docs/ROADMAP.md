@@ -8,6 +8,6 @@
 | 4. Fit and rendering | Prototype avatar measurements, calibrated fabric drape, collision handling, and repeatable render jobs. Benchmark locally before choosing hosting for rendering. | Validate fit against sewn samples and agree on fit and runtime thresholds with a patternmaker before publishing fit claims. |
 | 5. Tailor pilot | Export reviewed production formats, add a construction spec sheet, and test order handoff with a small group of tailoring partners. | Pilot partners can reproduce a reviewed design from the exported files. Any wider launch requires owner approval. |
 
-Phase 1 is the scope of this build. Phases 2–5 are proposed work.
+The static studio is available for review. The [free-tier pilot infrastructure](../infra/README.md) defines the deployment path for development, staging and production. Phases 2–5 remain planned.
 
 The [feature and deployment plan](FEATURES-AND-DEPLOYMENT.md) maps each phase to features, services, tools and infrastructure.

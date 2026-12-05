@@ -8,7 +8,7 @@ Atelier Studio is a browser-first 3D design prototype for Indian and Western wea
 | --- | --- |
 | [apps/web/](apps/web/) | Studio UI, garment templates, shared geometry and rendering |
 | [services/api/](services/api/) | Project API scaffold and contract references |
-| [infra/](infra/) | Static build script and deployment scaffold |
+| [infra/](infra/) | Static build, private pilot environments, and blue-green runbook |
 | `dist/` | Generated site served by Sites and the local preview |
 
 ## Run locally

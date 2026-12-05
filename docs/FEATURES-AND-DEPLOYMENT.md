@@ -30,7 +30,11 @@ The current controls use relative percentages. They describe an illustrative mes
 | 4. Fit, motion and rendering | Add a measurement profile and canonical avatar, seam/cloth collision analysis, calibrated fabric presets, a motion timeline and an offline Blender worker. Produce thumbnail, still render and cloth motion jobs. | Compare first shirt and kurti samples with physical fittings. Agree tolerances with a patternmaker. Report job states accurately and prove cancellation, retry and artifact cleanup. |
 | 5. Production pilot | Add reviewed SVG/DXF patterns and a spec pack with measurements, seams, materials and BOM. Add GLB for review and MP4 when the motion worker is ready. Test with a small tailor cohort. | A tailor reproduces an approved design using the handoff. Review the checklist, costs, retention and release audience before any wider launch. |
 
-## Local and hosted service map
+## Private free-tier pilot
+
+The [infrastructure guide](../infra/README.md) defines local development and isolated staging and production. The studio runs on Cloudflare Workers behind Access. Use one Supabase Free project per hosted environment when login sessions, data and file storage are integrated. The [release runbook](../infra/cloudflare/RELEASE.md) covers blue-green cutover and rollback for the same build artifact.
+
+## Future production service map
 
 | Capability | Local development | Global hosted target | Add when |
 | --- | --- | --- | --- |
@@ -63,7 +67,7 @@ Open `http://127.0.0.1:4173/`. Test front and back selection, drag to orbit, an 
 4. Seed synthetic shirt and kurti fixtures, a palette, two demo users in separate workspaces and one render job. Run the same Flyway migrations locally, in CI and in staging. Have CI run Node and Java unit tests, Testcontainers integration tests and browser smoke tests before publishing a build.
 5. Document the local data path, browser-origin storage behavior, how to reset only local seed records, and how to reproduce failures using fixture design, template revision and app commit.
 
-## Hosted deployment sequence
+## Future AWS deployment sequence
 
 1. **Private staging.** Choose the home region from pilot latency, data residency, service availability and budget. Isolate staging and production with separate AWS accounts or equivalent boundaries. Create Terraform modules for the VPC, DNS and TLS, identity, compute, database, buckets and observability. Keep CloudFront origin access control separate from viewer access. Require sign-in for the studio shell and private assets, using signed CDN cookies or an authenticated origin. For unsigned application routes, expose only the OIDC login, callback and required public health response.
 2. **Persist and protect projects.** Route `/api/*` through CloudFront with caching disabled toward the ALB. Put API tasks and PostgreSQL in private subnets. Limit database access to the API security group. Use least-privilege task roles, separate runtime and migration credentials, workspace scoping, audit events, and tested backup restore. Bind object keys and signed URLs to authenticated asset records. Validate file size and type before processing and quarantine untrusted uploads.

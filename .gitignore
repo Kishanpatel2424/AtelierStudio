@@ -1,2 +1,9 @@
 /dist/
 /.dist-build-*/
+/infra/cloudflare/wrangler.local.json
+/infra/cloudflare/.wrangler/
+/infra/cloudflare/.dev.vars*
+/infra/cloudflare/.env*
+/infra/supabase/.branches/
+/infra/supabase/.temp/
+/infra/supabase/.env*

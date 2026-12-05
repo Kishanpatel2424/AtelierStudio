@@ -1,0 +1,19 @@
+project_id = "atelier-studio-dev"
+
+[api]
+port = 54321
+
+[db]
+port = 54322
+major_version = 17
+
+[studio]
+port = 54323
+
+[auth]
+site_url = "http://127.0.0.1:4173"
+enable_signup = false
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
